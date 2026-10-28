@@ -1,0 +1,9 @@
+.env*
+!.env.example
+node_modules/
+.pnpm-store/
+
+# Local render outputs may contain user-provided content.
+*.mp4
+*.mov
+*.webm

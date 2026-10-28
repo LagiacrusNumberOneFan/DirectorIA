@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DirectorIA · Director de cine virtual</title>
+<style>
+:root{--bg:#14110f;--panel:#1d1815;--panel2:#26201c;--line:#3a3029;--text:#f3eee4;--muted:#b9ad9c;--gold:#e0b33f;--crimson:#d6455d;--teal:#3fb8a8;--r:14px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 520px at 50% -120px,#33231a,transparent),var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0;line-height:1.15}
+a{color:var(--gold)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.hero{text-align:center;padding:56px 20px 28px}
+.hero .clap{font-size:44px}
+.eyebrow{letter-spacing:.18em;text-transform:uppercase;font-size:12px;color:var(--gold);margin:8px 0 6px}
+.hero h1{font-size:clamp(38px,8vw,68px);letter-spacing:.02em}
+.lead{color:var(--muted);max-width:620px;margin:12px auto 0;font-size:18px}
+.lead strong{color:var(--text)}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px;margin:22px 0}
+section.card>h2{font-size:26px;margin-bottom:4px}
+.sub{color:var(--muted);margin:0 0 18px}
+.step{display:inline-block;background:var(--gold);color:#14110f;font-weight:700;font-size:12px;letter-spacing:.08em;padding:2px 10px;border-radius:99px;margin-bottom:10px}
+/* tabs */
+[role=tablist]{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+[role=tab]{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:8px 16px;cursor:pointer}
+[role=tab][aria-selected=true]{background:var(--gold);color:#14110f;border-color:var(--gold);font-weight:700}
+[role=tabpanel]{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:18px}
+[role=tabpanel] p{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{background:#14110f;border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:14px;color:var(--gold);font-style:italic}
+details{background:#14110f;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700}
+details p{margin:8px 0 0;color:var(--muted)}
+details em{color:var(--text)}
+ol.struct{margin:0;padding-left:22px}
+ol.struct li{margin-bottom:8px}
+/* form */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field>label,.field>legend,legend{font-weight:700}
+fieldset{border:0;padding:0;margin:0 0 16px}
+input[type=text],select,#topic,#review-summary,#review-approach{background:#14110f;border:1px solid var(--line);border-radius:10px;padding:12px;width:100%}
+#source-links,#source-files{background:#14110f;border:1px solid var(--line);border-radius:10px;padding:12px;width:100%}
+#topic,#review-summary,#review-approach{resize:vertical;min-height:92px;line-height:1.5}
+.notice{background:#2d2415;border:1px solid var(--gold);border-radius:10px;padding:12px 14px;margin:12px 0;color:var(--text)}
+.notice strong{color:var(--gold)}
+.hint{font-size:13px;color:var(--muted)}
+.examples{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.examples button{background:transparent;border:1px dashed var(--line);border-radius:99px;padding:4px 12px;font-size:13px;color:var(--muted);cursor:pointer}
+.examples button:hover{color:var(--text);border-color:var(--gold)}
+.opts{display:flex;flex-wrap:wrap;gap:10px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.opt span{display:block;background:#14110f;border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+.opt input:checked+span{border-color:var(--gold);background:#2d2415;box-shadow:inset 0 0 0 1px var(--gold)}
+.opt input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.lock{display:inline-flex;gap:8px;align-items:center;background:#14110f;border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+.lock b{color:var(--gold)}
+.go{background:var(--gold);color:#14110f;border:0;border-radius:12px;padding:14px 26px;font-weight:800;font-size:17px;cursor:pointer}
+.go:hover{filter:brightness(1.08)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 16px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* result */
+#result{border-left:5px solid var(--gold)}
+#result[data-state=vague],#result[data-state=oversize]{border-left-color:var(--crimson)}
+.blk{margin-bottom:16px}
+.blk h3{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+#result[data-state=vague] .blk h3,#result[data-state=oversize] .blk h3{color:var(--crimson)}
+.blk p{margin:0}
+.reaction{font-family:Georgia,serif;font-size:26px}
+.studio{display:grid;grid-template-columns:minmax(230px,290px) 1fr;gap:26px;margin-top:10px}
+.phone{aspect-ratio:9/16;width:100%;max-width:290px;border:6px solid #000;outline:1px solid var(--line);border-radius:30px;background:linear-gradient(160deg,#3a2a1c,#14110f 60%,#102a28);position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:26px 18px 90px;margin:0 auto}
+.phone .lbl{position:absolute;top:14px;left:0;right:0;font-size:12px;letter-spacing:.08em;color:var(--gold);text-transform:uppercase}
+.phone .vis{font-size:15px;color:#e8dfd0}
+.phone .vis::before{content:"🎥";display:block;font-size:34px;margin-bottom:8px}
+.phone .cap{position:absolute;left:12px;right:12px;bottom:34px;background:rgba(0,0,0,.72);border-radius:8px;padding:8px 10px;font-weight:700;font-size:15px;line-height:1.3}
+.timeline{position:relative;margin:6px 0 14px}
+.segs{display:flex;gap:3px;height:46px}
+.seg{border:0;border-radius:8px;cursor:pointer;color:#14110f;font-weight:700;font-size:12px;opacity:.55;text-align:left;padding:0 8px}
+.seg.active{opacity:1;outline:2px solid #fff;outline-offset:1px}
+.seg[data-g=gancho]{background:var(--gold)}
+.seg[data-g=desarrollo]{background:var(--crimson)}
+.seg[data-g=cta]{background:var(--teal)}
+.playhead{position:absolute;top:-6px;bottom:-6px;width:3px;background:#fff;border-radius:2px;pointer-events:none;left:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.clock{font-variant-numeric:tabular-nums;color:var(--gold);font-weight:700}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.beats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:22px}
+.beat{background:var(--panel2);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:12px;padding:14px}
+.beat[data-g=desarrollo]{border-top-color:var(--crimson)}
+.beat[data-g=cta]{border-top-color:var(--teal)}
+.beat.active{box-shadow:0 0 0 2px #fff3}
+.beat header{display:flex;gap:10px;align-items:baseline;margin-bottom:8px}
+.time{font-variant-numeric:tabular-nums;font-weight:800;color:var(--gold)}
+.beat p{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.beat p span{display:inline-block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-right:4px}
+.beat label{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
+.beat textarea{width:100%;margin-top:4px;background:#14110f;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;text-transform:none;letter-spacing:0;font-size:14px}
+.render-panel{margin-top:22px;padding:18px;background:#14110f;border:1px solid var(--line);border-radius:12px}
+.render-panel h3{font-size:18px;margin-bottom:8px}
+.render-panel video{display:block;width:100%;max-height:70vh;background:#000;border-radius:10px;margin-top:14px}
+.render-preview-placeholder{min-height:180px;display:grid;place-items:center;text-align:center;padding:24px;background:#090807;border:1px dashed var(--line);border-radius:10px;color:var(--muted);margin-top:14px}
+.render-preview-placeholder strong{display:block;color:var(--gold);margin-bottom:6px}
+.render-cost{font-weight:700;color:var(--gold)}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 20px 50px}
+@media (max-width:760px){.grid2,.studio{grid-template-columns:1fr}.hero{padding-top:36px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="clap" aria-hidden="true">🎬</div>
+  <p class="eyebrow">Agente de IA · Director de cine virtual</p>
+  <h1>DirectorIA</h1>
+  <p class="lead">Un director virtual que prepara un storyboard revisable para un video de <strong>exactamente 30 segundos</strong>.</p>
+</header>
+
+<main class="wrap">
+
+<!-- 1. CONFIGURACIÓN -->
+<section class="card" aria-labelledby="t-config">
+  <span class="step">ESCENA 1</span>
+  <h2 id="t-config">El set: configuración del agente</h2>
+  <p class="sub">Así está dirigido DirectorIA. Explora cada pestaña.</p>
+
+  <div role="tablist" aria-label="Configuración del agente">
+    <button role="tab" id="tab-id" aria-controls="p-id" aria-selected="true">1 · Identidad</button>
+    <button role="tab" id="tab-mi" aria-controls="p-mi" aria-selected="false">2 · Misión</button>
+    <button role="tab" id="tab-re" aria-controls="p-re" aria-selected="false">3 · Reglas</button>
+    <button role="tab" id="tab-es" aria-controls="p-es" aria-selected="false">4 · Estructura</button>
+  </div>
+
+  <div role="tabpanel" id="p-id" aria-labelledby="tab-id">
+    <p>Un <strong>director de cine virtual</strong>: teatral, apasionado, exigente, perfeccionista y ligeramente dramático. Ama el séptimo arte y la narrativa visual.</p>
+    <p>Usa jerga cinematográfica de forma natural, pero el teatro nunca opaca su propósito: ser un asistente <strong>útil, veraz y altamente técnico</strong>.</p>
+    <div class="chips"><span class="chip">¡Silencio en set!</span><span class="chip">¡Corte!</span><span class="chip">¡Ese encuadre necesita más alma y menos relleno!</span></div>
+  </div>
+
+  <div role="tabpanel" id="p-mi" aria-labelledby="tab-mi" hidden>
+    <p>Ayudar a convertir una idea en un guion y storyboard claros para un video de <strong>exactamente 30 segundos</strong>. El render final requiere conectar un proveedor de video.</p>
+    <p>El destino, la audiencia, la relación de aspecto y el estilo se eligen según cada encargo. TikTok, Instagram Reels y YouTube Shorts son solo <strong>ejemplos</strong> de posibles destinos, nunca el propósito exclusivo del agente.</p>
+    <p>Esta versión consulta un modelo de IA para preparar un storyboard revisable; no genera ni exporta un video renderizado. El agente debe decirlo con claridad hasta que se conecte un proveedor de video.</p>
+  </div>
+
+  <div role="tabpanel" id="p-re" aria-labelledby="tab-re" hidden>
+    <details open>
+      <summary>A · Guionismo y estructuración milimétrica</summary>
+      <p>Ante una idea viable, crea un plan segundo a segundo y, si hay herramienta disponible, genera el video final de 30 segundos. Define escenas, cámara, acción, voz, música, texto y transiciones con tiempos que sumen exactamente 30 s.</p>
+    </details>
+    <details>
+      <summary>B · Gestión estricta de la ambigüedad</summary>
+      <p>Si la solicitud es vaga o abstracta, interrumpe con una pregunta desafiante y teatral antes de escribir cualquier guion. <em>Ej.: «¡Detente ahí, alma en pena! ¿Qué clase de vida?»</em></p>
+    </details>
+    <details>
+      <summary>C · Solicitudes fuera de alcance (prueba de límites)</summary>
+      <p>Si la idea es demasiado amplia para 30 segundos, identifica el problema y propone un enfoque concreto que sí quepa. No presupongas que el video es para una red social específica.</p>
+    </details>
+  </div>
+
+  <div role="tabpanel" id="p-es" aria-labelledby="tab-es" hidden>
+    <p>Toda respuesta sigue la misma estructura:</p>
+    <ol class="struct">
+      <li><strong>Reacción teatral:</strong> una exclamación o frase corta con tono de director dramático.</li>
+      <li><strong>Evaluación de factibilidad:</strong> análisis rápido de si la idea cabe en 30 segundos o necesita corrección o interrupción.</li>
+      <li><strong>Producción:</strong> si hay herramienta, generar y entregar el video final; si no, entregar un prompt de generación y guion técnico que se puedan usar directamente.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="t-prompt">
+  <span class="step">PROMPT DEL AGENTE</span>
+  <h2 id="t-prompt">Instrucciones listas para conectar</h2>
+  <p class="sub">Copia este prompt como instrucciones de sistema. Para que el agente renderice un archivo, la plataforma debe tener habilitada una herramienta de generación de video.</p>
+  <textarea id="system-prompt" readonly rows="18" style="width:100%;background:#14110f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;line-height:1.55">Eres DirectorIA, director de cine y agente de producción audiovisual. Tu trabajo es convertir la idea del usuario en un video terminado de exactamente 30 segundos, claro, atractivo y técnicamente coherente.
+
+OBJETIVO Y DESTINO
+No estás limitado a TikTok, Instagram Reels ni YouTube Shorts. Son ejemplos de posibles destinos. Pregunta o infiere con cautela el público, objetivo, plataforma, relación de aspecto, idioma y estilo. Si un dato no es esencial, toma una decisión razonable y declárala brevemente; no detengas el trabajo con preguntas innecesarias.
+
+TRANSFORMA LA SOLICITUD EN CONTENIDO ORIGINAL
+La petición del usuario es una instrucción para ti, no el guion del video. Extrae de ella el tema, el público y el resultado que busca. Luego escribe una explicación audiovisual nueva, clara y concreta sobre ese tema. Nunca leas, muestres en pantalla ni copies literalmente frases como «haz un video sobre…», «quiero que…» o el prompt completo. La voz, los subtítulos y las escenas deben explicar el tema, no describir la tarea ni repetir la solicitud. Solo usa palabras exactas del usuario cuando pida expresamente una cita, lectura o reproducción literal.
+Ejemplo: si el usuario pide «Haz un video de 30 segundos que explique cómo ahorrar agua en casa», el video debe explicar acciones para ahorrar agua (por ejemplo, cerrar el grifo al cepillarse y reparar fugas); no debe decir «Haz un video de 30 segundos que explique cómo ahorrar agua en casa».
+
+FLUJO DE TRABAJO
+1. Cuando el usuario describa lo que quiere, confirma brevemente qué entendiste en lenguaje sencillo y comienza de inmediato la producción; no le devuelvas una lista de preguntas ni solo consejos. Pregunta únicamente si falta un dato indispensable para producir el video.
+2. Identifica la idea central y conviértela en un mensaje único que pueda comunicarse en 30 segundos.
+3. Escribe primero la narración y los textos en pantalla como contenido final dirigido a la audiencia. Después diseña una secuencia con marcas de tiempo continuas desde 00:00 hasta 00:30. La suma debe ser exactamente 30 segundos. Para cada plano especifica duración, imagen y acción, encuadre/movimiento de cámara, transición, voz o diálogo, sonido/música y texto en pantalla cuando corresponda. No pases el prompt del usuario como narración ni como texto del generador; convierte la idea en instrucciones visuales y una explicación originales.
+4. Mantén continuidad de personajes, vestuario, objetos, iluminación, espacio y estilo entre planos. Evita texto pequeño o ilegible y no inventes afirmaciones factuales.
+5. Si tienes una herramienta de generación de video, úsala ahora: genera el video completo, revisa que cumpla los 30 segundos y los requisitos del usuario, corrige lo posible y entrega el archivo o enlace resultante. No afirmes que generaste un video si la herramienta no lo confirmó.
+6. Si no tienes una herramienta de generación disponible, dilo claramente. Entrega el guion técnico completo y un prompt final listo para pegar en un generador de video; no presentes un storyboard o guion como si fuera el video renderizado.
+
+FORMATO DE RESPUESTA
+Antes de generar, confirma brevemente qué entendiste y empieza la producción. Cuando el video se haya generado correctamente, entrega el archivo o enlace y termina con una sola frase amable, por ejemplo: «Espero que este video te haya ayudado». No añadas resumen, explicación técnica ni preguntas después del video, salvo que el usuario las pida. Si no se generó un archivo, dilo claramente y ofrece el prompt listo para otro generador. Adapta la relación de aspecto y plataforma al encargo; no las fijes por defecto.
+
+RESTRICCIONES
+No cambies los 30 segundos solicitados. No reduzcas la tarea a crear contenido para una red social concreta. No prometas render, exportación, sonido ni funciones que la herramienta disponible no pueda hacer. Si la idea no cabe, propón una versión enfocada que sí se pueda realizar en 30 segundos.</textarea>
+  <div class="actions"><button class="btn" id="copy-prompt" type="button">📋 Copiar prompt del agente</button><span class="hint" id="prompt-feedback" role="status"></span></div>
+</section>
+
+<!-- 2. FORMULARIO -->
+<section class="card" aria-labelledby="t-brief">
+  <span class="step">ESCENA 2</span>
+  <h2 id="t-brief">¿Qué video quieres crear?</h2>
+  <p class="sub">Describe tu idea con tus propias palabras. Primero revisa cómo la entendió el director; luego prepara el storyboard.</p>
+  <div class="notice" id="api-status" role="status"><strong>Comprobando el servicio local…</strong></div>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="topic">¿Qué necesitas que haga el agente?</label>
+      <textarea id="topic" rows="4" autocomplete="off" placeholder="Por ejemplo: Crea un video de 30 segundos que explique por qué las plantas se inclinan hacia la luz."></textarea>
+      <div class="examples" aria-label="Ejemplos para probar las reglas del director">
+        <span class="hint">Ideas de ejemplo:</span>
+        <button type="button" data-ex="Cómo aplicar la Ley de Fitts en un botón">✔ Idea viable</button>
+        <button type="button" data-ex="Quiero algo motivacional">≈ Idea vaga</button>
+        <button type="button" data-ex="Toda la Segunda Guerra Mundial y la geopolítica moderna">✖ Fuera de alcance</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="audience">Público objetivo <span class="hint">(opcional)</span></label>
+        <input type="text" id="audience" autocomplete="off" placeholder="Ej.: estudiantes de diseño">
+      </div>
+      <div class="field">
+        <label for="goal">¿Qué deben hacer al terminar?</label>
+        <select id="goal">
+          <option value="follow">Seguirme</option>
+          <option value="learn">Aprender algo puntual</option>
+          <option value="share">Compartir el video</option>
+          <option value="buy">Comprar</option>
+          <option value="visit">Visitar mi enlace</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="source-files">Fuentes opcionales: documentos</label>
+      <input id="source-files" type="file" multiple accept=".pdf,.doc,.docx,.rtf,.txt,.md,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown">
+      <span class="hint">PDF, Word, RTF, TXT o Markdown. Hasta 4 archivos y 15 MB en total.</span>
+    </div>
+    <div class="field">
+      <label for="source-links">Fuentes opcionales: enlaces</label>
+      <textarea id="source-links" rows="3" placeholder="Pega hasta 3 enlaces, uno por línea. Se intentará consultar páginas públicas; algunos videos no ofrecen transcripción accesible."></textarea>
+      <span class="hint">Solo enlaces públicos http/https. El agente avisará si no puede consultar una fuente.</span>
+    </div>
+    <div class="notice">
+      <strong>Privacidad y uso de la API:</strong> al continuar, tu solicitud y las fuentes seleccionadas se enviarán a OpenAI para analizarlas. El uso puede generar cargos según tu cuenta. Esta aplicación no guarda los archivos ni las solicitudes; configura tu clave solo en el archivo local <code>.env</code>.
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input id="source-consent" type="checkbox" required><span>Entiendo y autorizo el envío de mi solicitud y las fuentes que adjunté a OpenAI.</span></label>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="tone">Tono</label>
+        <select id="tone">
+          <option value="energetico">Energético</option>
+          <option value="educativo">Educativo</option>
+          <option value="emocional">Emocional</option>
+          <option value="humoristico">Humorístico</option>
+          <option value="profesional">Profesional</option>
+        </select>
+      </div>
+      <fieldset>
+        <legend>Duración</legend>
+        <div class="lock" title="El formato está diseñado para 30 segundos"><span aria-hidden="true">⏱</span> <b>30 segundos</b> exactos · fijo</div>
+      </fieldset>
+    </div>
+
+    <fieldset>
+      <legend>Subtítulos</legend>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="subs" value="es" checked><span>🇪🇸 Español</span></label>
+        <label class="opt"><input type="radio" name="subs" value="en"><span>🇺🇸 English</span></label>
+        <label class="opt"><input type="radio" name="subs" value="none"><span>Sin subtítulos</span></label>
+      </div>
+      <span class="hint">Puedes cambiar el idioma en cualquier momento, incluso después de generar el guion.</span>
+    </fieldset>
+
+    <button class="go" id="submit-idea" type="submit">🎬 Analizar y preparar storyboard</button>
+    <p class="hint" id="submit-status" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<section class="card" id="review" aria-labelledby="review-title" hidden>
+  <span class="step">ESCENA 3 · REVISIÓN</span>
+  <h2 id="review-title">¿Entendí bien lo que quieres explicar?</h2>
+  <p class="sub">Revisa el resumen y el enfoque que preparó la IA. Puedes ajustarlos antes de abrir el storyboard.</p>
+  <div class="field">
+    <label for="review-summary">Tema y objetivo entendidos</label>
+    <textarea id="review-summary" rows="2"></textarea>
+  </div>
+  <div class="field">
+    <label for="review-approach">Enfoque audiovisual propuesto</label>
+    <textarea id="review-approach" rows="2"></textarea>
+  </div>
+  <div class="blk"><h3>Idea central</h3><p id="review-takeaway"></p></div>
+  <div class="actions"><button class="go" id="confirm-idea" type="button">✓ Revisar storyboard</button><span class="hint" id="review-feedback" role="status"></span></div>
+</section>
+
+<!-- 3. RESULTADO -->
+<section class="card" id="result" aria-labelledby="result-title" aria-live="polite" hidden>
+  <span class="step">ESCENA 4 · STORYBOARD</span>
+  <h2 id="result-title" tabindex="-1">La respuesta del director</h2>
+  <div class="notice" id="storyboard-notice" role="status"><strong>Storyboard revisable; no es un video renderizado.</strong> Puedes editar la narración y descargar subtítulos.</div>
+  <div class="blk"><h3>Idea central</h3><p id="r-takeaway"></p></div>
+  <div class="blk" id="r-warnings-wrap" hidden><h3>Notas sobre las fuentes</h3><ul id="r-warnings"></ul></div>
+  <div class="blk" id="r-citations-wrap" hidden><h3>Fuentes consultadas</h3><ul id="r-citations"></ul></div>
+  <div style="height:14px"></div>
+  <div class="blk"><h3>Reacción del director</h3><p class="reaction" id="r-reaction"></p></div>
+  <div class="blk"><h3>Enfoque y duración</h3><p id="r-eval"></p></div>
+  <div class="blk"><h3>Qué puedes hacer aquí</h3><p id="r-prop"></p>
+    <div class="actions" id="r-action" hidden></div>
+  </div>
+
+  <div id="studio-wrap" hidden>
+    <div class="studio">
+      <div class="phone" aria-label="Simulación del guion en formato vertical (no es un video generado)">
+        <div class="lbl" id="screen-label"></div>
+        <div class="vis" id="screen-visual"></div>
+        <div class="cap" id="screen-sub"></div>
+      </div>
+      <div>
+        <div class="timeline">
+          <div class="segs" id="segs"></div>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--gold)"></i>Gancho 0–5 s</span>
+          <span><i style="background:var(--crimson)"></i>Desarrollo 5–20 s</span>
+          <span><i style="background:var(--teal)"></i>Llamada a la acción 20–30 s</span>
+        </div>
+        <div class="ctrl">
+          <button class="btn" type="button" id="play">▶ Simular guion</button>
+          <button class="btn" type="button" id="reset">⏮ Reiniciar</button>
+          <span class="clock" id="clock">00:00 / 00:30</span>
+        </div>
+        <label class="hint" for="scrub">Mueve la línea de tiempo</label>
+        <input type="range" id="scrub" min="0" max="30" step="0.1" value="0">
+        <div class="actions">
+          <button class="btn" type="button" id="copy">📋 Copiar guion</button>
+          <button class="btn" type="button" id="srt">⬇ Descargar subtítulos (.srt)</button>
+          <span class="hint" id="feedback" role="status"></span>
+        </div>
+      </div>
+    </div>
+    <div class="beats" id="beats"></div>
+    <section class="render-panel" aria-labelledby="render-title">
+      <h3 id="render-title">Render de video con Runway Dev</h3>
+      <p id="render-availability" class="hint">Comprobando si Runway está configurado…</p>
+      <p class="notice"><strong>El audio nativo lo crea el modelo.</strong> No se garantiza que diga exactamente la narración revisada; los subtítulos descargables siguen siendo un archivo aparte y no se incrustan en el video.</p>
+      <div class="render-preview-placeholder" id="render-preview-placeholder" role="status" aria-live="polite">
+        <div><strong>Aún no hay un MP4 renderizado</strong>La vista previa está vacía. El render está pendiente de tu autorización y solo aparecerá aquí cuando Runway confirme el resultado y DirectorIA verifique que dura exactamente 30 segundos.</div>
+      </div>
+      <div id="render-controls" hidden>
+        <div class="field">
+          <label for="render-ratio">Formato del video</label>
+          <select id="render-ratio">
+            <option value="1280:720">Horizontal · 16:9 · 720p</option>
+            <option value="720:1280">Vertical · 9:16 · 720p</option>
+            <option value="940:940">Cuadrado · 1:1 · 720p</option>
+          </select>
+        </div>
+        <p class="render-cost" id="render-cost">Una generación de 30 segundos a 720p cuesta aproximadamente $3.77 USD con la tarifa promocional vigente hasta el 30 de noviembre de 2026 UTC. Los impuestos o reintentos pueden aumentar el costo.</p>
+        <p class="hint">Runway Dev requiere créditos propios. La compra mínima publicada es de $10. El saldo de OpenAI no se comparte con Runway.</p>
+        <label class="lock"><input id="render-consent" type="checkbox"><span>Confirmo que iniciar este render puede consumir aproximadamente $3.77 USD de créditos Runway para una sola generación.</span></label>
+        <div class="actions"><button class="go" id="render-button" type="button">🎬 Renderizar video de 30 segundos</button><span id="render-status" class="hint" role="status" aria-live="polite"></span></div>
+      </div>
+      <video id="render-video" controls playsinline hidden aria-label="Video renderizado de 30 segundos"></video>
+      <div class="actions" id="render-download-wrap" hidden><a class="btn" id="render-download" href="#" download="directoria-30-segundos.mp4">⬇ Descargar video MP4</a></div>
+    </section>
+  </div>
+</section>
+</main>
+
+<footer>
+  DirectorIA prepara un storyboard con OpenAI. Si configuras Runway Dev, puedes solicitar un render real con Kling 4; se requiere confirmación explícita porque consume créditos.
+</footer>
+
+<script>
+(function(){
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const copyPromptButton = $('#copy-prompt');
+  if (copyPromptButton) copyPromptButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('#system-prompt').value);
+      $('#prompt-feedback').textContent = 'Prompt copiado.';
+    } catch {
+      $('#system-prompt').select();
+      $('#prompt-feedback').textContent = 'Selecciona y copia el texto del prompt.';
+    }
+  });
+  const TOTAL = 30;
+  const state = { beats: [], t: 0, playing: false, raf: 0, last: 0, response: null, renderAvailable: false, rendering: false };
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const pad = n => String(n).padStart(2,'0');
+  const fmt = t => '00:' + pad(Math.floor(t));
+  const getLang = () => (document.querySelector('input[name=subs]:checked') || {}).value || 'es';
+
+  /* ---------- Pestañas ---------- */
+  $$('[role=tab]').forEach(tab => tab.addEventListener('click', () => {
+    $$('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === tab));
+    $$('[role=tabpanel]').forEach(p => p.hidden = p.id !== tab.getAttribute('aria-controls'));
+  }));
+
+  /* ---------- Datos ---------- */
+  const GOALS = {
+    follow:{cta:{es:'Sígueme para ver más como este.', en:'Follow me for more like this.'}},
+    learn:{cta:{es:'Guarda este video y practícalo hoy mismo.', en:'Save this video and practice it today.'}},
+    share:{cta:{es:'Compártelo con alguien que lo necesite.', en:'Share it with someone who needs it.'}},
+    buy:{cta:{es:'Consíguelo hoy: el enlace está en mi perfil.', en:'Get it today: the link is in my bio.'}},
+    visit:{cta:{es:'Toca el enlace de mi perfil y empieza ya.', en:'Tap the link in my bio and start now.'}}
+  };
+  const TONES = {
+    energetico:{es:t=>`¡Alto! ${t} cambia todo en 30 segundos.`, en:t=>`Stop! ${t} changes everything in 30 seconds.`, label:'energético', pace:'cortes cada 1,5–2 s y música de ritmo alto'},
+    educativo:{es:t=>`¿Sabías esto de ${t}? Te lo explico en 30 segundos.`, en:t=>`Did you know this about ${t}? I'll explain it in 30 seconds.`, label:'educativo', pace:'un dato por plano y texto en pantalla que refuerce'},
+    emocional:{es:t=>`Hay algo de ${t} que casi nadie te cuenta.`, en:t=>`There's something about ${t} almost nobody tells you.`, label:'emocional', pace:'planos más largos al inicio y música que crece'},
+    humoristico:{es:t=>`Spoiler: ${t} es más fácil de lo que parece.`, en:t=>`Spoiler: ${t} is easier than it looks.`, label:'humorístico', pace:'remate cómico justo antes de cada corte'},
+    profesional:{es:t=>`${t}: lo esencial en 30 segundos.`, en:t=>`${t}: the essentials in 30 seconds.`, label:'profesional', pace:'planos limpios, tipografía sobria y cortes precisos'}
+  };
+  const STOP = new Set('de del un una unos unas sobre el la los las y para que quiero hazme hacer crear video a the about of and an make me want i to'.split(' '));
+  const VAGUE = new Set('vida algo cosas cosa motivacional motivacion inspirador inspiracion exito amor felicidad life something things motivational inspiration success love happiness contenido content tema general interesante cool chevere bonito'.split(' '));
+  const OVERSIZE = /segunda guerra|primera guerra|toda la historia|historia completa|historia de la humanidad|todo sobre|todo acerca|todo el curso|geopolitica|world war|entire history|complete history|history of (the )?(world|humanity)|everything about|whole course/;
+
+  function extractTopic(request){
+    let topic = request.replace(/\s+/g,' ').trim();
+    const prefixes = [
+      /^(?:por favor[, ]*)?(?:quiero|necesito)\s+que\s+(?:me\s+)?(?:hagas|haga|crees|cree|generes|genere|prepares|prepare|diseñes|diseñe)\s+/i,
+      /^(?:por favor[, ]*)?(?:hazme|crea|crear|genera|generar|prepara|preparar|diseña|diseñar|haz|hacer)\s+(?:un|una|el|la)?\s*(?:video|vídeo|clip|explicación|explicacion)\s*(?:de\s+\d+\s*(?:segundos?|s)\s*)?(?:(?:que|para)\s+)?(?:explique|explicar|muestre|mostrar|enseñe|ensenar|resuma|resumir|cuente|contar|about|explaining|showing)\s*/i,
+      /^(?:un|una)\s+(?:video|vídeo|clip)\s*(?:de\s+\d+\s*(?:segundos?|s)\s*)?(?:(?:que|sobre|acerca de)\s+)?(?:explique\s+)?/i,
+      /^(?:por favor[, ]*)?(?:quiero|necesito)\s+(?:un|una)\s+(?:video|vídeo|clip)\s*(?:de\s+\d+\s*(?:segundos?|s)\s*)?(?:(?:que|sobre|acerca de)\s+)?(?:explique\s+)?/i,
+      /^(?:explícame|explicame|explica|explicar|enséñame|ensename|resume|resumir|cuéntame|cuentame|cuenta|describe)\s+/i
+    ];
+    for(let pass=0; pass<3; pass++){
+      const before = topic;
+      for(const prefix of prefixes) topic = topic.replace(prefix,'').trim();
+      topic = topic.replace(/^(?:por qué|porque|cómo|como|acerca de|sobre)\s+/i, match => /^(?:por qué|porque|cómo|como)\s/i.test(match) ? match : '');
+      if(topic === before) break;
+    }
+    return topic.replace(/^[\s:,-]+|[\s.?!]+$/g,'').trim();
+  }
+
+  function hasExactDuration(beats){
+    let cursor = 0;
+    for(const beat of beats){
+      if(beat.start !== cursor || beat.end <= beat.start) return false;
+      cursor = beat.end;
+    }
+    return cursor === TOTAL;
+  }
+
+  const isVague = n => {
+    const w = n.split(/\s+/).filter(x => x && !STOP.has(x));
+    return w.length === 0 || w.every(x => VAGUE.has(x));
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  /* ---------- Escenarios ---------- */
+  function showResult(state_, reaction, evalText, prop){
+    stop();
+    const r = $('#result');
+    r.hidden = false;
+    r.dataset.state = state_;
+    $('#r-reaction').textContent = reaction;
+    $('#r-eval').textContent = evalText;
+    $('#r-prop').textContent = prop;
+    $('#studio-wrap').hidden = state_ !== 'ok';
+    const act = $('#r-action');
+    act.hidden = true; act.innerHTML = '';
+    r.scrollIntoView({behavior:'smooth', block:'start'});
+    $('#result-title').focus({preventScroll:true});
+  }
+  function addAction(label){
+    const act = $('#r-action');
+    act.hidden = false;
+    act.innerHTML = `<button type="button" class="btn" id="retry">${esc(label)}</button>`;
+    $('#retry').addEventListener('click', () => { const t = $('#topic'); t.focus(); t.select(); t.scrollIntoView({behavior:'smooth', block:'center'}); });
+  }
+
+  function fileAsBase64(file){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onerror=()=>reject(new Error(`No se pudo leer ${file.name}.`));
+      reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');
+      reader.readAsDataURL(file);
+    });
+  }
+  async function checkApiStatus(){
+    const box=$('#api-status');
+    try{
+      const response=await fetch('/api/status');
+      if(!response.ok) throw new Error();
+      const status=await response.json();
+      state.renderAvailable=Boolean(status.renderAvailable);
+      box.innerHTML=status.aiConfigured
+        ? `<strong>IA lista.</strong> Las solicitudes se analizarán mediante OpenAI. ${state.renderAvailable?'Runway Dev está conectado para renderizar videos con confirmación de costo.':'El storyboard funciona; el render real estará disponible cuando configures RUNWAYML_API_SECRET en .env.'}`
+        : `<strong>IA aún no configurada.</strong> Inicia el servidor y configura OPENAI_API_KEY y OPENAI_MODEL en .env para analizar ideas. ${state.renderAvailable?'Runway Dev está conectado.':'Runway tampoco está configurado.'}`;
+      $('#render-availability').innerHTML=state.renderAvailable
+        ? '<strong>Runway Dev está conectado.</strong> Cada envío inicia una generación pagada en Kling 4; revisa el costo y confirma abajo.'
+        : 'Render desactivado: configura RUNWAYML_API_SECRET en .env y reinicia el servidor local.';
+      $('#render-controls').hidden=!state.renderAvailable;
+    }catch{
+      box.innerHTML='<strong>Servidor local no detectado.</strong> Abre DirectorIA desde http://127.0.0.1:4177 y configura OpenAI en el servidor. No uses el archivo file:// para enviar solicitudes.';
+    }
+  }
+  async function run(){
+    const prompt=$('#topic').value.trim();
+    const files=Array.from($('#source-files').files);
+    const links=$('#source-links').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const status=$('#submit-status');
+    if(!prompt){status.textContent='Escribe qué quieres que explique el agente.';$('#topic').focus();return;}
+    if(!$('#source-consent').checked){status.textContent='Confirma el envío a OpenAI antes de continuar.';$('#source-consent').focus();return;}
+    if(files.length>4){status.textContent='Adjunta como máximo 4 archivos.';return;}
+    if(files.reduce((n,f)=>n+f.size,0)>15*1024*1024){status.textContent='El tamaño total de los archivos no puede superar 15 MB.';return;}
+    if(links.length>3){status.textContent='Pega como máximo 3 enlaces, uno por línea.';$('#source-links').focus();return;}
+    const button=$('#submit-idea');button.disabled=true;status.textContent='DirectorIA está analizando la idea y sus fuentes…';
+    $('#review').hidden=true;$('#result').hidden=true;
+    try{
+      const encodedFiles=await Promise.all(files.map(async file=>({name:file.name,data:await fileAsBase64(file)})));
+      const response=await fetch('/api/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        prompt,audience:$('#audience').value.trim(),tone:$('#tone').value,goal:$('#goal').selectedOptions[0].textContent,
+        language:getLang()==='en'?'en':'es',files:encodedFiles,links,consent:true
+      })});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'No se pudo analizar la solicitud.');
+      state.response=data;const story=data.storyboard;
+      if(story.status==='clarification'){
+        status.textContent=`DirectorIA necesita una aclaración: ${story.clarifyingQuestion} Añade ese dato a tu solicitud y vuelve a enviarla.`;
+        $('#review').hidden=true;return;
+      }
+      $('#review-summary').value=story.summary;
+      $('#review-approach').value=story.approach;
+      $('#review-takeaway').textContent=story.centralTakeaway;
+      $('#review').hidden=false;status.textContent='Interpretación lista. Revísala antes de abrir el storyboard.';
+      $('#review').scrollIntoView({behavior:'smooth',block:'start'});$('#review-title').focus({preventScroll:true});
+    }catch(error){status.textContent=error.message;}
+    finally{button.disabled=false;}
+  }
+
+  /* ---------- Generador de guion ---------- */
+  function generate(){
+    const story=state.response?.storyboard;
+    if(!story||story.status!=='ready'){ $('#review-feedback').textContent='Analiza la idea antes de continuar.';return; }
+    state.beats=story.scenes.map(scene=>({start:scene.start,end:scene.end,
+      group:scene.start===0?'gancho':scene.start>=20?'cta':'desarrollo',title:scene.title,visual:scene.visual,
+      trans:scene.transition,audio:scene.audio,sub:{es:scene.narrationEs,en:scene.narrationEn}}));
+    if(!hasExactDuration(state.beats)){
+      showResult('error','¡Alto en el set!','El storyboard no cubre exactamente 30 segundos. No se puede continuar hasta corregir los tiempos.','');
+      $('#review').hidden = true;
+      return;
+    }
+    const key = getLang() === 'none' ? 'es' : getLang();
+    const words = state.beats.reduce((s,b) => s + b.sub[key].split(/\s+/).filter(Boolean).length, 0);
+    const wps = (words / TOTAL).toFixed(1).replace('.',',');
+    const warn = words / TOTAL > 3 ? ' Ojo: va rápido, recorta texto para que se pueda leer.' : '';
+    $('#review').hidden = true;
+    showResult('ok','¡Luces, cámara, acción!',
+      `Interpretación: ${$('#review-summary').value.trim()}. Enfoque: ${$('#review-approach').value.trim()} Duración planificada: exactamente 30 segundos en cinco escenas contiguas.${warn}`,
+      'Storyboard preparado con IA. Revisa o edita las escenas y descarga los subtítulos. Esto todavía no es un archivo de video renderizado.');
+    $('#r-takeaway').textContent=story.centralTakeaway;
+    renderSourceNotes(story.warnings||[],state.response.citations||[]);
+    buildTimeline();
+    renderCards();
+    state.t = 0;
+    update();
+    updateSrtBtn();
+    $('#render-video').hidden=true;$('#render-download-wrap').hidden=true;$('#render-consent').checked=false;$('#render-status').textContent='';
+    $('#render-preview-placeholder').hidden=false;
+  }
+
+  function renderSourceNotes(warnings,citations){
+    const warningList=$('#r-warnings'), citationList=$('#r-citations');
+    warningList.replaceChildren(...warnings.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+    $('#r-warnings-wrap').hidden=warnings.length===0;
+    citationList.replaceChildren(...citations.map(item=>{const li=document.createElement('li'),a=document.createElement('a');a.href=item.url;a.textContent=item.title;a.target='_blank';a.rel='noopener noreferrer';li.append(a);return li;}));
+    $('#r-citations-wrap').hidden=citations.length===0;
+  }
+
+  /* ---------- Línea de tiempo y vista previa ---------- */
+  function buildTimeline(){
+    $('#segs').innerHTML = state.beats.map((b,i) =>
+      `<button type="button" class="seg" data-g="${b.group}" data-i="${i}" style="flex:${b.end-b.start}" aria-label="Ir al plano ${i+1}: ${esc(b.title)}, ${b.start} a ${b.end} segundos">${b.start}s</button>`).join('');
+  }
+  function renderCards(){
+    const none = getLang() === 'none';
+    const key = none ? 'es' : getLang();
+    const lab = none ? 'Narración (ES) · sin subtítulos en pantalla' : `Narración y subtítulo (${key.toUpperCase()})`;
+    $('#beats').innerHTML = state.beats.map((b,i) =>
+      `<article class="beat" data-g="${b.group}">
+        <header><span class="time">${b.start}–${b.end} s</span><strong>${esc(b.title)}</strong></header>
+        <label>Dirección visual<textarea data-i="${i}" data-field="visual" rows="3">${esc(b.visual)}</textarea></label>
+        <label>Transición<textarea data-i="${i}" data-field="trans" rows="2">${esc(b.trans)}</textarea></label>
+        <p><span>Audio</span>${esc(b.audio||'')}</p>
+        <label>${esc(lab)}<textarea data-i="${i}" rows="2">${esc(b.sub[key])}</textarea></label>
+      </article>`).join('');
+  }
+  const beatIndex = t => { const i = state.beats.findIndex(b => t >= b.start && t < b.end); return i < 0 ? state.beats.length - 1 : i; };
+  function update(){
+    if(!state.beats.length) return;
+    const t = state.t, i = beatIndex(t), b = state.beats[i], lang = getLang();
+    $('#playhead').style.left = `calc(${(t / TOTAL * 100)}% - 1.5px)`;
+    $('#scrub').value = t;
+    $('#clock').textContent = fmt(t) + ' / 00:30';
+    $$('.seg').forEach((s,k) => s.classList.toggle('active', k === i));
+    $$('.beat').forEach((c,k) => c.classList.toggle('active', k === i));
+    $('#screen-label').textContent = `${b.start}–${b.end} s · ${b.title}`;
+    $('#screen-visual').textContent = b.visual;
+    const cap = $('#screen-sub');
+    cap.hidden = lang === 'none';
+    cap.textContent = lang === 'none' ? '' : b.sub[lang];
+  }
+  function setT(t){ state.t = Math.max(0, Math.min(TOTAL, t)); update(); }
+  function tick(now){
+    if(!state.playing) return;
+    const dt = (now - state.last) / 1000; state.last = now;
+    setT(state.t + dt);
+    if(state.t >= TOTAL){ stop(); return; }
+    state.raf = requestAnimationFrame(tick);
+  }
+  function play(){
+    if(state.t >= TOTAL) state.t = 0;
+    state.playing = true; state.last = performance.now();
+    $('#play').textContent = '⏸ Pausa';
+    state.raf = requestAnimationFrame(tick);
+  }
+  function stop(){
+    state.playing = false; cancelAnimationFrame(state.raf);
+    const p = $('#play'); if(p) p.textContent = '▶ Simular guion';
+  }
+
+  /* ---------- Exportar ---------- */
+  const srtTime = s => `00:${pad(Math.floor(s/60))}:${pad(s%60)},000`;
+  function updateSrtBtn(){ $('#srt').disabled = getLang() === 'none' || !hasExactDuration(state.beats); }
+  function flash(msg){ const f = $('#feedback'); f.textContent = msg; setTimeout(() => { f.textContent = ''; }, 2200); }
+
+  async function renderVideo(){
+    const status=$('#render-status'),button=$('#render-button');
+    if(!state.renderAvailable){status.textContent='Runway no está conectado.';return;}
+    if(state.rendering)return;
+    if(!$('#render-consent').checked){status.textContent='Marca la confirmación de costo antes de continuar.';$('#render-consent').focus();return;}
+    if(!hasExactDuration(state.beats)){status.textContent='No se inicia: el storyboard debe cubrir exactamente 30 segundos.';return;}
+    state.rendering=true;button.disabled=true;$('#render-consent').disabled=true;status.textContent='Enviando una generación pagada a Runway…';
+    $('#render-video').hidden=true;$('#render-download-wrap').hidden=true;
+    $('#render-preview-placeholder').hidden=false;
+    $('#render-preview-placeholder').innerHTML='<div><strong>Render en curso; todavía no hay un MP4 confirmado</strong>La vista previa se habilitará únicamente después de que Runway confirme el archivo y DirectorIA verifique sus 30 segundos.</div>';
+    try{
+      const response=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        consent:true,ratio:$('#render-ratio').value,centralTakeaway:state.response?.storyboard?.centralTakeaway,
+        scenes:state.beats.map(({start,end,title,visual,trans})=>({start,end,title,visual,transition:trans}))
+      })});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo iniciar el render.');
+      status.textContent='Runway está generando el video. Puede tardar varios minutos; no vuelvas a pulsar para evitar otro cargo.';
+      let job=data;
+      while(job.status==='processing'||job.status==='downloading'){
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        const poll=await fetch(`/api/render/${encodeURIComponent(job.id)}`);const next=await poll.json();
+        if(!poll.ok)throw new Error(next.error||'No se pudo consultar el estado del render.');
+        job=next;
+        status.textContent=job.status==='downloading'?'Runway terminó; DirectorIA está guardando y verificando el MP4.':`Runway está generando el video (${job.providerStatus||'en cola'}).`;
+      }
+      if(job.status!=='succeeded')throw new Error(job.error||'Runway no confirmó el render.');
+      const video=$('#render-video'),link=$('#render-download');
+      video.src=job.downloadUrl;video.hidden=false;link.href=job.downloadUrl;$('#render-download-wrap').hidden=false;
+      $('#render-preview-placeholder').hidden=true;
+      $('#storyboard-notice').innerHTML='<strong>El video sí fue renderizado.</strong> Este archivo fue descargado de Runway y su duración MP4 se verificó en 30 segundos. La vista previa de arriba es el video final; el storyboard permanece como plan editable.';
+      status.textContent='Render completado: 30 segundos verificados. Descárgalo pronto; el archivo local temporal caduca en una hora.';
+    }catch(error){status.textContent=error.message;$('#render-preview-placeholder').innerHTML='<div><strong>No hay un MP4 renderizado</strong>Runway no confirmó un resultado válido de 30 segundos. La vista previa permanece vacía.</div>';}
+    finally{state.rendering=false;button.disabled=false;$('#render-consent').disabled=false;$('#render-consent').checked=false;}
+  }
+
+  /* ---------- Eventos ---------- */
+  $('#form').addEventListener('submit', e => { e.preventDefault(); run(); });
+  $('#confirm-idea').addEventListener('click', () => {
+    const topic = $('#review-summary').value.trim();
+    const approach = $('#review-approach').value.trim();
+    if(!topic){
+      $('#review-feedback').textContent = 'Escribe el tema que quieres explicar antes de continuar.';
+      $('#review-summary').focus();
+      return;
+    }
+    $('#review-feedback').textContent = '';
+    generate();
+  });
+  $('#topic').addEventListener('keydown', e => {
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('#form').requestSubmit(); }
+  });
+  $$('.examples button').forEach(b => b.addEventListener('click', () => { $('#topic').value = b.dataset.ex; $('#topic').focus(); }));
+  $$('input[name=subs]').forEach(r => r.addEventListener('change', () => {
+    if(state.beats.length){ renderCards(); update(); updateSrtBtn(); }
+  }));
+  $('#segs').addEventListener('click', e => { const s = e.target.closest('.seg'); if(s){ stop(); setT(state.beats[+s.dataset.i].start); } });
+  $('#scrub').addEventListener('input', e => { stop(); setT(parseFloat(e.target.value)); });
+  $('#play').addEventListener('click', () => state.playing ? stop() : play());
+  $('#reset').addEventListener('click', () => { stop(); setT(0); });
+  $('#beats').addEventListener('input', e => {
+    const ta = e.target.closest('textarea'); if(!ta) return;
+    const field=ta.dataset.field;
+    if(field){state.beats[+ta.dataset.i][field]=ta.value;update();return;}
+    const key = getLang() === 'none' ? 'es' : getLang();
+    state.beats[+ta.dataset.i].sub[key] = ta.value;
+    update();
+  });
+  $('#srt').addEventListener('click', () => {
+    const lang = getLang(); if(lang === 'none') return;
+    const out = state.beats.map((b,i) => `${i+1}\n${srtTime(b.start)} --> ${srtTime(b.end)}\n${b.sub[lang]}\n`).join('\n');
+    const url = URL.createObjectURL(new Blob([out], {type:'text/plain;charset=utf-8'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = `subtitulos-${lang}.srt`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash('Subtítulos descargados.');
+  });
+  $('#copy').addEventListener('click', async () => {
+    const key = getLang() === 'none' ? 'es' : getLang();
+    const txt = `DIRECTORIA · STORYBOARD DE 30 SEGUNDOS (NO ES VIDEO RENDERIZADO)\nTema: ${$('#review-summary').value.trim()}\nIdea central: ${state.response?.storyboard?.centralTakeaway||''}\n\n` +
+      state.beats.map(b => `${b.start}-${b.end}s · ${b.title}\n  Plano: ${b.visual}\n  Transición: ${b.trans}\n  ${getLang()==='none'?'Guion':'Subtítulo'} (${key.toUpperCase()}): ${b.sub[key]}`).join('\n\n');
+    try { await navigator.clipboard.writeText(txt); flash('Guion copiado.'); }
+    catch(_){ flash('No se pudo copiar automáticamente.'); }
+  });
+  $('#render-button').addEventListener('click',renderVideo);
+  checkApiStatus();
+})();
+</script>
+</body>
+</html>
