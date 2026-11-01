@@ -145,9 +145,9 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 20px 50p
   </div>
 
   <div role="tabpanel" id="p-mi" aria-labelledby="tab-mi" hidden>
-    <p>Ayudar a convertir una idea en un guion y storyboard claros para un video de <strong>exactamente 30 segundos</strong>. El render final requiere conectar un proveedor de video.</p>
+    <p>Ayudar a convertir una idea en un guion y storyboard claros para un video de <strong>exactamente 30 segundos</strong>. Esta versión puede solicitar el render real a Runway Dev cuando el servidor, FFmpeg y la confirmación de costo estén listos.</p>
     <p>El destino, la audiencia, la relación de aspecto y el estilo se eligen según cada encargo. TikTok, Instagram Reels y YouTube Shorts son solo <strong>ejemplos</strong> de posibles destinos, nunca el propósito exclusivo del agente.</p>
-    <p>Esta versión consulta un modelo de IA para preparar un storyboard revisable; no genera ni exporta un video renderizado. El agente debe decirlo con claridad hasta que se conecte un proveedor de video.</p>
+    <p>El storyboard es un plan editable; solo el MP4 confirmado por Runway y verificado por el servidor se presenta como video final. Sin proveedor o FFmpeg, el render permanece bloqueado y la interfaz lo explica.</p>
   </div>
 
   <div role="tabpanel" id="p-re" aria-labelledby="tab-re" hidden>
@@ -178,7 +178,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 20px 50p
 <section class="card" aria-labelledby="t-prompt">
   <span class="step">PROMPT DEL AGENTE</span>
   <h2 id="t-prompt">Instrucciones listas para conectar</h2>
-  <p class="sub">Copia este prompt como instrucciones de sistema. Para que el agente renderice un archivo, la plataforma debe tener habilitada una herramienta de generación de video.</p>
+  <p class="sub">Copia este prompt como instrucciones del agente. En esta aplicación, el servidor puede conectar el storyboard revisado con Runway Dev; el render requiere FFmpeg disponible y confirmación explícita de costo.</p>
   <textarea id="system-prompt" readonly rows="18" style="width:100%;background:#14110f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;line-height:1.55">Eres DirectorIA, director de cine y agente de producción audiovisual. Tu trabajo es convertir la idea del usuario en un video terminado de exactamente 30 segundos, claro, atractivo y técnicamente coherente.
 
 OBJETIVO Y DESTINO
@@ -397,7 +397,7 @@ No cambies los 30 segundos solicitados. No reduzcas la tarea a crear contenido p
     }
   });
   const TOTAL = 30;
-  const state = { beats: [], t: 0, playing: false, raf: 0, last: 0, response: null, renderAvailable: false, rendering: false };
+  const state = { beats: [], t: 0, playing: false, raf: 0, last: 0, response: null, renderAvailable: false, ffmpegAvailable: false, rendering: false };
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -500,13 +500,17 @@ No cambies los 30 segundos solicitados. No reduzcas la tarea a crear contenido p
       if(!response.ok) throw new Error();
       const status=await response.json();
       state.renderAvailable=Boolean(status.renderAvailable);
+      state.ffmpegAvailable=Boolean(status.ffmpegAvailable);
       box.innerHTML=status.aiConfigured
-        ? `<strong>IA lista.</strong> Las solicitudes se analizarán mediante OpenAI. ${state.renderAvailable?'Runway Dev está conectado para renderizar videos con confirmación de costo.':'El storyboard funciona; el render real estará disponible cuando configures RUNWAYML_API_SECRET en .env.'}`
+        ? `<strong>IA lista.</strong> Las solicitudes se analizarán mediante OpenAI. ${state.renderAvailable?(state.ffmpegAvailable?'Runway Dev está conectado para renderizar con confirmación de costo.':'Runway está conectado, pero el render está bloqueado hasta instalar FFmpeg para verificar y ajustar a 30 segundos sin arriesgar otro cobro.'):'El storyboard funciona; el render real estará disponible cuando configures RUNWAYML_API_SECRET en .env.'}`
         : `<strong>IA aún no configurada.</strong> Inicia el servidor y configura OPENAI_API_KEY y OPENAI_MODEL en .env para analizar ideas. ${state.renderAvailable?'Runway Dev está conectado.':'Runway tampoco está configurado.'}`;
-      $('#render-availability').innerHTML=state.renderAvailable
-        ? '<strong>Runway Dev está conectado.</strong> Cada envío inicia una generación pagada en Kling 4; revisa el costo y confirma abajo.'
-        : 'Render desactivado: configura RUNWAYML_API_SECRET en .env y reinicia el servidor local.';
+      $('#render-availability').innerHTML=!state.renderAvailable
+        ? 'Render desactivado: configura RUNWAYML_API_SECRET en .env y reinicia el servidor local.'
+        : !state.ffmpegAvailable
+          ? '<strong>Runway Dev está conectado, pero el render está bloqueado.</strong> Instala FFmpeg y configura FFMPEG_PATH en .env. Esto permite ajustar una salida como la de 30.042 s a exactamente 30 s antes de mostrarla. No se enviará una tarea ni se gastarán créditos mientras falte FFmpeg.'
+          : '<strong>Runway Dev y FFmpeg están listos.</strong> El servidor verificará el MP4 y, si se pasa ligeramente de 30 s, lo ajustará antes de habilitar la vista previa. Cada generación requiere confirmación de costo.';
       $('#render-controls').hidden=!state.renderAvailable;
+      $('#render-button').disabled=!state.ffmpegAvailable;
     }catch{
       box.innerHTML='<strong>Servidor local no detectado.</strong> Abre DirectorIA desde http://127.0.0.1:4177 y configura OpenAI en el servidor. No uses el archivo file:// para enviar solicitudes.';
     }
@@ -644,6 +648,7 @@ No cambies los 30 segundos solicitados. No reduzcas la tarea a crear contenido p
   async function renderVideo(){
     const status=$('#render-status'),button=$('#render-button');
     if(!state.renderAvailable){status.textContent='Runway no está conectado.';return;}
+    if(!state.ffmpegAvailable){status.textContent='No se envió ninguna tarea: instala FFmpeg para protegerte de un cobro por un MP4 que no pueda ajustarse a 30 segundos.';return;}
     if(state.rendering)return;
     if(!$('#render-consent').checked){status.textContent='Marca la confirmación de costo antes de continuar.';$('#render-consent').focus();return;}
     if(!hasExactDuration(state.beats)){status.textContent='No se inicia: el storyboard debe cubrir exactamente 30 segundos.';return;}
@@ -670,9 +675,9 @@ No cambies los 30 segundos solicitados. No reduzcas la tarea a crear contenido p
       const video=$('#render-video'),link=$('#render-download');
       video.src=job.downloadUrl;video.hidden=false;link.href=job.downloadUrl;$('#render-download-wrap').hidden=false;
       $('#render-preview-placeholder').hidden=true;
-      $('#storyboard-notice').innerHTML='<strong>El video sí fue renderizado.</strong> Este archivo fue descargado de Runway y su duración MP4 se verificó en 30 segundos. La vista previa de arriba es el video final; el storyboard permanece como plan editable.';
-      status.textContent='Render completado: 30 segundos verificados. Descárgalo pronto; el archivo local temporal caduca en una hora.';
-    }catch(error){status.textContent=error.message;$('#render-preview-placeholder').innerHTML='<div><strong>No hay un MP4 renderizado</strong>Runway no confirmó un resultado válido de 30 segundos. La vista previa permanece vacía.</div>';}
+      $('#storyboard-notice').innerHTML='<strong>El video sí fue renderizado.</strong> Runway confirmó el MP4 y el servidor verificó una duración de 30.000 segundos. La vista previa de arriba es el video final; el storyboard permanece como plan editable.';
+      status.textContent='Render completado: 30.000 segundos verificados. Descárgalo pronto; el archivo local temporal caduca en una hora.';
+    }catch(error){status.textContent=error.message;$('#render-preview-placeholder').innerHTML='<div><strong>No hay un MP4 renderizado</strong>El proceso no entregó un archivo verificado de exactamente 30.000 segundos. La vista previa permanece vacía.</div>';}
     finally{state.rendering=false;button.disabled=false;$('#render-consent').disabled=false;$('#render-consent').checked=false;}
   }
 

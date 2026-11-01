@@ -1,12 +1,18 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRunwayTask, downloadRunwayOutput, getRunwayTask } from '../../lib/runway-provider.mjs';
 
 const jobs = new Map();
 const RETENTION_MS = 60 * 60 * 1000;
 const RATIOS = new Set(['1280:720', '720:1280', '940:940']);
+const TARGET_DURATION_SECONDS = 30;
+const EXACT_DURATION_TOLERANCE_SECONDS = 0.001;
+const MAX_TRIMMABLE_OVERRUN_SECONDS = 0.5;
+const TARGET_FRAME_RATE = 24;
+const ffmpegPath = () => process.env.FFMPEG_PATH?.trim() || 'ffmpeg';
 
 export class RenderRequestError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -73,6 +79,74 @@ function mp4Duration(buffer) {
   return duration / timescale;
 }
 
+export function isFfmpegAvailable() {
+  try {
+    const result = spawnSync(ffmpegPath(), ['-version'], { stdio: 'ignore', windowsHide: true, timeout: 5000 });
+    return !result.error && result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    let stderr = '';
+    let timedOut = false;
+    let settled = false;
+    const child = spawn(ffmpegPath(), args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, 5 * 60 * 1000);
+    timeout.unref?.();
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(error);
+    };
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-3000); });
+    child.once('error', error => {
+      if (error.code === 'ENOENT') return fail(new Error('No se encontró FFmpeg. Instálalo y configura FFMPEG_PATH antes de renderizar para ajustar el MP4 a 30 segundos.'));
+      fail(new Error('No se pudo iniciar FFmpeg para ajustar la duración del video.'));
+    });
+    child.once('close', code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (timedOut) return reject(new Error('FFmpeg excedió el tiempo máximo de cinco minutos.'));
+      if (code !== 0) {
+        console.error(`FFmpeg terminó con código ${code}: ${stderr.slice(-1000)}`);
+        return reject(new Error('FFmpeg no pudo normalizar el MP4. Revisa la instalación y vuelve a intentarlo.'));
+      }
+      resolve();
+    });
+  });
+}
+
+async function normalizeMp4Duration(input, directory) {
+  const inputPath = join(directory, 'runway-source.mp4');
+  const outputPath = join(directory, 'directoria-30-segundos.mp4');
+  await writeFile(inputPath, input, { flag: 'wx' });
+  await runFfmpeg([
+    '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+    '-i', inputPath,
+    '-map', '0:v:0', '-map', '0:a?',
+    '-t', String(TARGET_DURATION_SECONDS),
+    '-r', String(TARGET_FRAME_RATE), '-vsync', 'cfr', '-frames:v', String(TARGET_DURATION_SECONDS * TARGET_FRAME_RATE),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-f', 'mp4', outputPath
+  ]);
+  const normalized = await readFile(outputPath);
+  const duration = mp4Duration(normalized);
+  if (Math.abs(duration - TARGET_DURATION_SECONDS) > EXACT_DURATION_TOLERANCE_SECONDS) {
+    throw new Error(`FFmpeg devolvió un MP4 de ${duration.toFixed(3)} segundos; no se marcará como exacto.`);
+  }
+  await rm(inputPath, { force: true });
+  return { filePath: outputPath, duration };
+}
+
 function publicJob(job) {
   return { id: job.id, status: job.status, providerStatus: job.providerStatus || null, error: job.error || null, duration: job.duration || null, downloadUrl: job.status === 'succeeded' ? `/api/render/${job.id}/download` : null };
 }
@@ -93,11 +167,26 @@ async function processJob(job, providerTaskId) {
     if (!outputUrl) throw new Error('Runway terminó la tarea sin devolver un archivo de video.');
     job.status = 'downloading';
     const video = await downloadRunwayOutput(outputUrl);
-    const duration = mp4Duration(video);
-    if (Math.abs(duration - 30) > 0.01) throw new Error(`El archivo de Runway dura ${duration.toFixed(3)} segundos, no exactamente 30. No se marcará como render completado.`);
+    const sourceDuration = mp4Duration(video);
+    if (sourceDuration < TARGET_DURATION_SECONDS - EXACT_DURATION_TOLERANCE_SECONDS || sourceDuration > TARGET_DURATION_SECONDS + MAX_TRIMMABLE_OVERRUN_SECONDS) {
+      throw new Error(`El archivo de Runway dura ${sourceDuration.toFixed(3)} segundos. Solo se ajustan excesos de hasta ${MAX_TRIMMABLE_OVERRUN_SECONDS} s; este resultado no se marcará como render completado.`);
+    }
     const directory = await mkdtemp(join(tmpdir(), 'directoria-render-'));
-    const filePath = join(directory, `${job.id}.mp4`);
-    await writeFile(filePath, video, { flag: 'wx' });
+    let filePath = join(directory, 'directoria-30-segundos.mp4');
+    let duration = sourceDuration;
+    try {
+      if (Math.abs(sourceDuration - TARGET_DURATION_SECONDS) <= EXACT_DURATION_TOLERANCE_SECONDS) {
+        await writeFile(filePath, video, { flag: 'wx' });
+      } else {
+        if (!isFfmpegAvailable()) throw new Error('Runway devolvió un MP4 ligeramente más largo de 30 segundos y FFmpeg no está instalado. No se conservará como final ni se volverá a generar. Instala FFmpeg y configura FFMPEG_PATH para futuras generaciones.');
+        const normalized = await normalizeMp4Duration(video, directory);
+        filePath = normalized.filePath;
+        duration = normalized.duration;
+      }
+    } catch (error) {
+      await rm(directory, { recursive: true, force: true });
+      throw error;
+    }
     job.filePath = filePath; job.directory = directory; job.duration = duration;
     job.status = 'succeeded'; job.completedAt = Date.now();
   } catch (error) {
@@ -108,6 +197,7 @@ async function processJob(job, providerTaskId) {
 
 export async function createRenderJob(body) {
   const story = validateRequest(body);
+  if (!isFfmpegAvailable()) throw new RenderRequestError(503, 'Render bloqueado para evitar un cobro que quizá no pueda convertirse a 30 segundos exactos. Instala FFmpeg y configura FFMPEG_PATH en .env; todavía no se envió ninguna tarea a Runway.');
   let providerTaskId;
   try { providerTaskId = await createRunwayTask({ promptText: compilePrompt(story), ratio: story.ratio }); }
   catch (error) { throw new RenderRequestError(502, error.message || 'No se pudo iniciar una tarea en Runway.'); }

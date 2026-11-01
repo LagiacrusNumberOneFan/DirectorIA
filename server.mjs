@@ -4,7 +4,7 @@ import { createReadStream } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { createRenderJob, getRenderFile, getRenderJob, RenderRequestError } from './src/features/render/render-service.mjs';
+import { createRenderJob, getRenderFile, getRenderJob, isFfmpegAvailable, RenderRequestError } from './src/features/render/render-service.mjs';
 
 try {
   loadEnvFile('.env');
@@ -310,6 +310,7 @@ const server = createServer(async (request, response) => {
       sendJson(response, 200, {
         aiConfigured: Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL),
         renderAvailable: Boolean(process.env.RUNWAYML_API_SECRET),
+        ffmpegAvailable: isFfmpegAvailable(),
         renderProvider: 'Runway Dev · Kling 4',
         renderCostEstimate: '$3.77 por 30 s a 720p (precio promocional vigente hasta 30 nov 2026 UTC; impuestos no incluidos).'
       });
@@ -320,6 +321,7 @@ const server = createServer(async (request, response) => {
       if (request.headers.origin !== ORIGIN) throw new HttpError(403, 'La solicitud debe venir de la página local de DirectorIA.');
       if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) throw new HttpError(415, 'Content-Type debe ser application/json.');
       if (!process.env.RUNWAYML_API_SECRET) throw new HttpError(503, 'El render no está conectado. Configura RUNWAYML_API_SECRET en .env y reinicia el servidor.');
+      if (!isFfmpegAvailable()) throw new HttpError(503, 'Render bloqueado para evitar un cobro que quizá no pueda convertirse a 30 segundos exactos. Instala FFmpeg y configura FFMPEG_PATH en .env; todavía no se envió ninguna tarea a Runway.');
       const job = await createRenderJob(await readJson(request));
       sendJson(response, 202, job);
       return;
@@ -370,4 +372,5 @@ server.listen(PORT, HOST, () => {
   console.log(`DirectorIA local: ${ORIGIN}`);
   console.log(`OpenAI: ${process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL ? 'configurado' : 'sin configurar; no se harán llamadas'}`);
   console.log(`Runway Dev: ${process.env.RUNWAYML_API_SECRET ? 'configurado; solo se usará con confirmación explícita' : 'sin configurar; no se harán llamadas'}`);
+  console.log(`FFmpeg: ${isFfmpegAvailable() ? 'disponible para verificar y ajustar la duración del MP4' : 'no detectado; el render estará bloqueado para evitar cobros sin normalización'}`);
 });
